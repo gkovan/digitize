@@ -1,0 +1,9 @@
+node_modules/
+dist/
+cdk.out/
+*.tsbuildinfo
+.DS_Store
+coverage/
+*.log
+.env
+packages/frontend/public/config.json

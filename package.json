@@ -1,0 +1,20 @@
+{
+  "name": "digitize",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Digitize media service: track digitization requests and email customers download links.",
+  "workspaces": [
+    "packages/frontend",
+    "packages/backend",
+    "packages/infra"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "npm run build -w packages/frontend && npm run typecheck -w packages/backend && npm run build -w packages/infra",
+    "typecheck": "npm run typecheck -w packages/backend && npm run typecheck -w packages/frontend && npm run typecheck -w packages/infra",
+    "test": "npm run test -w packages/backend && npm run test -w packages/frontend && npm run test -w packages/infra",
+    "deploy": "npm run build -w packages/frontend && cd packages/infra && cdk deploy digitize-stack -c senderEmail=$SENDER_EMAIL -c notifyEmail=$NOTIFY_EMAIL"
+  }
+}
