@@ -84,10 +84,19 @@ export class DigitizeWebDeployment extends Construct {
   constructor(scope: Construct, id: string, props: WebDeploymentProps) {
     super(scope, id);
 
+    // The CloudFront invalidation path uses the `invalidation_completed`
+    // waiter, which the local emulator doesn't implement. For `-c localDev=true`
+    // deploys, skip the invalidation (nothing browses the CDN locally); the SPA
+    // still uploads to the bucket. Production keeps distribution invalidation.
+    const localDev =
+      this.node.tryGetContext('localDev') === true ||
+      this.node.tryGetContext('localDev') === 'true';
+
     new BucketDeployment(this, 'Deployment', {
       destinationBucket: props.webBucket,
-      distribution: props.distribution,
-      distributionPaths: ['/*'],
+      ...(localDev
+        ? {}
+        : { distribution: props.distribution, distributionPaths: ['/*'] }),
       memoryLimit: 256,
       sources: [
         Source.asset(resolveFrontendDist(this)),

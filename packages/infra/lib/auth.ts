@@ -27,6 +27,13 @@ export class DigitizeAuth extends Construct {
     const account = Stack.of(this).account;
     this.cognitoDomainPrefix = `digitize-${account}`;
 
+    // Local emulator runs can't satisfy Cognito's rule that OPTIONAL/REQUIRED
+    // MFA needs SMS config. Pass `-c localDev=true` to turn MFA off for those
+    // deploys; production keeps optional OTP MFA (the default below).
+    const localDev =
+      this.node.tryGetContext('localDev') === true ||
+      this.node.tryGetContext('localDev') === 'true';
+
     this.userPool = new UserPool(this, 'UserPool', {
       userPoolName: 'digitize-staff',
       selfSignUpEnabled: false,
@@ -44,8 +51,8 @@ export class DigitizeAuth extends Construct {
         requireSymbols: false,
         tempPasswordValidity: Duration.days(3),
       },
-      mfa: Mfa.OPTIONAL,
-      mfaSecondFactor: { sms: false, otp: true },
+      mfa: localDev ? Mfa.OFF : Mfa.OPTIONAL,
+      mfaSecondFactor: localDev ? undefined : { sms: false, otp: true },
       accountRecovery: AccountRecovery.EMAIL_ONLY,
       removalPolicy: RemovalPolicy.DESTROY,
     });
