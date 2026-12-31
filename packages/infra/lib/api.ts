@@ -27,7 +27,6 @@ interface ApiProps {
   auth: DigitizeAuth;
   webOrigin: string;
   senderEmail: string;
-  notifyEmail: string;
   sendEmailStatement: PolicyStatement;
 }
 
@@ -71,6 +70,7 @@ export class DigitizeApi extends Construct {
         REQUEST_TABLE: data.requestTable.tableName,
         ITEM_TABLE: data.itemTable.tableName,
         LINK_TABLE: data.linkTable.tableName,
+        ACCOUNT_TABLE: data.accountTable.tableName,
         FILES_BUCKET: storage.filesBucket.bucketName,
         SENDER_EMAIL: props.senderEmail,
       },
@@ -86,9 +86,10 @@ export class DigitizeApi extends Construct {
         REQUEST_TABLE: data.requestTable.tableName,
         ITEM_TABLE: data.itemTable.tableName,
         LINK_TABLE: data.linkTable.tableName,
+        ACCOUNT_TABLE: data.accountTable.tableName,
         FILES_BUCKET: storage.filesBucket.bucketName,
         SENDER_EMAIL: props.senderEmail,
-        NOTIFY_EMAIL: props.notifyEmail,
+        USER_POOL_ID: auth.userPool.userPoolId,
       },
     });
 
@@ -98,6 +99,7 @@ export class DigitizeApi extends Construct {
     data.requestTable.grantReadWriteData(apiFn);
     data.itemTable.grantReadWriteData(apiFn);
     data.linkTable.grantWriteData(apiFn);
+    data.accountTable.grantReadData(apiFn);
     storage.filesBucket.grantPut(apiFn);
     storage.filesBucket.grantRead(apiFn);
     apiFn.addToRolePolicy(props.sendEmailStatement);
@@ -107,8 +109,11 @@ export class DigitizeApi extends Construct {
     data.requestTable.grantReadWriteData(downloadFn);
     data.itemTable.grantReadWriteData(downloadFn);
     data.linkTable.grantReadData(downloadFn);
+    data.accountTable.grantReadData(downloadFn);
     storage.filesBucket.grantRead(downloadFn);
     downloadFn.addToRolePolicy(props.sendEmailStatement);
+    // The download notice goes to the owning provider's sign-in email.
+    auth.userPool.grant(downloadFn, 'cognito-idp:AdminGetUser');
 
     // ---- HTTP API ----
     this.httpApi = new HttpApi(this, 'HttpApi', {

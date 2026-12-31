@@ -24,7 +24,6 @@ if (!fs.existsSync(path.join(frontendDist, 'index.html'))) {
 }
 
 const senderEmail = (app.node.tryGetContext('senderEmail') as string) ?? '';
-const notifyEmail = (app.node.tryGetContext('notifyEmail') as string) ?? '';
 
 new DigitizeStack(app, 'digitize-stack', {
   env: {
@@ -32,5 +31,4 @@ new DigitizeStack(app, 'digitize-stack', {
     region: process.env.CDK_DEFAULT_REGION,
   },
   senderEmail,
-  notifyEmail,
 });

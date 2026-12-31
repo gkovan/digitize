@@ -9,7 +9,6 @@ import { DigitizeWebDeployment, DigitizeWebDistribution } from './web.js';
 
 export interface DigitizeStackProps extends StackProps {
   senderEmail: string;
-  notifyEmail: string;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -19,15 +18,10 @@ export class DigitizeStack extends Stack {
   constructor(scope: Construct, id: string, props: DigitizeStackProps) {
     super(scope, id, props);
 
-    // Validate the email inputs up front.
+    // Validate the email input up front.
     if (!EMAIL_RE.test(props.senderEmail)) {
       throw new Error(
         'senderEmail is required and must be a valid email address (pass -c senderEmail=...)',
-      );
-    }
-    if (!EMAIL_RE.test(props.notifyEmail)) {
-      throw new Error(
-        'notifyEmail is required and must be a valid email address (pass -c notifyEmail=...)',
       );
     }
 
@@ -50,7 +44,6 @@ export class DigitizeStack extends Stack {
 
     const email = new DigitizeEmail(this, 'Email', {
       senderEmail: props.senderEmail,
-      notifyEmail: props.notifyEmail,
     });
 
     const api = new DigitizeApi(this, 'Api', {
@@ -59,7 +52,6 @@ export class DigitizeStack extends Stack {
       auth,
       webOrigin: web.url,
       senderEmail: props.senderEmail,
-      notifyEmail: props.notifyEmail,
       sendEmailStatement: email.sendEmailStatement,
     });
 
@@ -80,6 +72,7 @@ export class DigitizeStack extends Stack {
     new CfnOutput(this, 'WebUrl', { value: web.url });
     new CfnOutput(this, 'ApiUrl', { value: api.apiUrl });
     new CfnOutput(this, 'UserPoolId', { value: auth.userPool.userPoolId });
+    new CfnOutput(this, 'AccountTableName', { value: data.accountTable.tableName });
     new CfnOutput(this, 'FilesBucketName', { value: storage.filesBucket.bucketName });
   }
 }

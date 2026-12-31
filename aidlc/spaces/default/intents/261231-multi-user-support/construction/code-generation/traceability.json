@@ -1,0 +1,16 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": ["FR1.1", "FR1.2", "FR2.1", "FR2.2", "FR2.3", "FR3.1", "FR3.2", "NFR1", "NFR2", "NFR3"],
+  "coverage": [
+    { "id": "FR1.1", "status": "OK", "target": "packages/backend/scripts/create-account.mjs" },
+    { "id": "FR1.2", "status": "OK", "target": "packages/infra/lib/auth.ts" },
+    { "id": "FR2.1", "status": "OK", "target": "packages/backend/src/lib/ownership.ts" },
+    { "id": "FR2.2", "status": "OK", "target": "packages/backend/src/lib/repo.ts" },
+    { "id": "FR2.3", "status": "OK", "target": "packages/backend/src/lib/ownership.ts" },
+    { "id": "FR3.1", "status": "OK", "target": "packages/backend/src/handlers/download.ts" },
+    { "id": "FR3.2", "status": "OK", "target": "packages/backend/src/handlers/download.ts" },
+    { "id": "NFR1", "status": "OK", "target": "packages/backend/src/handlers/api.ts" },
+    { "id": "NFR2", "status": "OK", "target": "packages/backend/src/lib/serialize.ts" },
+    { "id": "NFR3", "status": "OK", "target": "packages/backend/src/__tests__/api-ownership.test.ts" }
+  ]
+}

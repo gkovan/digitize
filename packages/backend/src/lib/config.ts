@@ -27,6 +27,7 @@ export interface TableNames {
   request: string;
   item: string;
   link: string;
+  account: string;
 }
 
 export function tableNames(): TableNames {
@@ -35,6 +36,7 @@ export function tableNames(): TableNames {
     request: requireEnv('REQUEST_TABLE'),
     item: requireEnv('ITEM_TABLE'),
     link: requireEnv('LINK_TABLE'),
+    account: requireEnv('ACCOUNT_TABLE'),
   };
 }
 
@@ -46,8 +48,8 @@ export function senderEmail(): string {
   return requireEnv('SENDER_EMAIL');
 }
 
-export function notifyEmail(): string {
-  return requireEnv('NOTIFY_EMAIL');
+export function userPoolId(): string {
+  return requireEnv('USER_POOL_ID');
 }
 
 /** Base URL of the download route, with any trailing slashes removed. */

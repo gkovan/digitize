@@ -68,3 +68,4 @@
 
 <!-- Project-specific corrections from human feedback. -->
 <!-- Format: NEVER/ALWAYS [behavior] (learned [date]) -->
+- ALWAYS tie provider records to an account UUID owned by the app, not to the Cognito sub (learned 2026-12-31) <!-- cid:261231-multi-user-support:code-generation:9639fd7c1a62df76eec8912897efda974adcc21e1838378053ce43ddc7e412d1 -->

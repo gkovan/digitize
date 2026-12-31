@@ -10,11 +10,12 @@ import type {
   APIGatewayProxyEventV2,
   APIGatewayProxyResultV2,
 } from 'aws-lambda';
-import { filesBucket, notifyEmail, senderEmail } from '../lib/config.js';
+import { filesBucket, senderEmail } from '../lib/config.js';
 import { sendPlainTextEmail } from '../lib/email.js';
 import { fileNameFromKey } from '../lib/ids.js';
-import { logError, logInfo } from '../lib/logger.js';
+import { logError, logInfo, logWarn } from '../lib/logger.js';
 import {
+  getAccount,
   getCustomer,
   getItem,
   getLink,
@@ -26,6 +27,7 @@ import {
 import { allFilesDownloaded } from '../lib/status.js';
 import { presignDownload } from '../lib/storage.js';
 import type { Customer, Item } from '../lib/types.js';
+import { getUserEmail } from '../lib/users.js';
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 
@@ -81,9 +83,27 @@ const PAGE_EXPIRED = () =>
 const PAGE_ERROR = () =>
   htmlResponse(500, 'Something went wrong', 'Please try again later.');
 
-/** Sends the business a notice on the first download. Best effort. */
-async function notifyBusiness(customer: Customer, item: Item, when: string): Promise<void> {
+/**
+ * Sends the owning provider a notice on the first download. An ownerless job
+ * gets none. Best effort: failures are logged and never stop the download.
+ */
+async function notifyProvider(item: Item, when: string): Promise<void> {
   try {
+    const customer = await loadCustomerForItem(item);
+    if (!customer?.owner_id) {
+      logInfo('download.notifyProvider.skipped', { item_id: item.item_id });
+      return;
+    }
+    const account = await getAccount(customer.owner_id);
+    if (!account) {
+      logWarn('download.notifyProvider.noAccount', { item_id: item.item_id });
+      return;
+    }
+    const to = await getUserEmail(account.cognito_sub);
+    if (!to) {
+      logWarn('download.notifyProvider.noEmail', { item_id: item.item_id });
+      return;
+    }
     const fileName = item.s3_key ? fileNameFromKey(item.s3_key) : 'download';
     const body = [
       'A customer downloaded a file.',
@@ -95,15 +115,18 @@ async function notifyBusiness(customer: Customer, item: Item, when: string): Pro
       `File: ${fileName}`,
       `Time (UTC): ${when}`,
     ].join('\n');
-    await sendPlainTextEmail({
+    const sent = await sendPlainTextEmail({
       from: senderEmail(),
-      to: notifyEmail(),
+      to,
       subject: 'Digitize: a customer downloaded a file',
       body,
     });
-    logInfo('download.notifyBusiness', { item_id: item.item_id });
+    // A failed send is already logged by sendPlainTextEmail.
+    if (sent) {
+      logInfo('download.notifyProvider', { item_id: item.item_id });
+    }
   } catch (error) {
-    logError('download.notifyBusiness', error, { item_id: item.item_id });
+    logError('download.notifyProvider', error, { item_id: item.item_id });
   }
 }
 
@@ -160,10 +183,7 @@ export async function handler(
     const isFirst = await markItemDownloaded(item.item_id, when);
     if (isFirst) {
       logInfo('download.first', { item_id: item.item_id });
-      const customer = await loadCustomerForItem(item);
-      if (customer) {
-        await notifyBusiness(customer, item, when);
-      }
+      await notifyProvider(item, when);
       await updateRequestStatus({ ...item, downloaded_by_customer: true });
     }
 

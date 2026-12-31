@@ -1,4 +1,4 @@
-/** DynamoDB access for the four tables, via the DocumentClient. */
+/** DynamoDB access for the five tables, via the DocumentClient. */
 
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import {
@@ -6,12 +6,12 @@ import {
   GetCommand,
   PutCommand,
   QueryCommand,
-  ScanCommand,
   UpdateCommand,
 } from '@aws-sdk/lib-dynamodb';
 import { tableNames } from './config.js';
-import { logInfo } from './logger.js';
+import { logInfo, logWarn } from './logger.js';
 import type {
+  Account,
   Customer,
   DownloadLink,
   Item,
@@ -23,6 +23,38 @@ const baseClient = new DynamoDBClient({});
 const doc = DynamoDBDocumentClient.from(baseClient, {
   marshallOptions: { removeUndefinedValues: true },
 });
+
+// ---- Accounts (read only) ---------------------------------------------------
+
+export async function getAccount(accountId: string): Promise<Account | undefined> {
+  const out = await doc.send(
+    new GetCommand({
+      TableName: tableNames().account,
+      Key: { account_id: accountId },
+    }),
+  );
+  return out.Item as Account | undefined;
+}
+
+/** The one account linked to this login. Undefined when there is none or more than one. */
+export async function findAccountBySub(sub: string): Promise<Account | undefined> {
+  const out = await doc.send(
+    new QueryCommand({
+      TableName: tableNames().account,
+      IndexName: 'cognito_sub-index',
+      KeyConditionExpression: 'cognito_sub = :sub',
+      ExpressionAttributeValues: { ':sub': sub },
+    }),
+  );
+  const accounts = (out.Items ?? []) as Account[];
+  if (accounts.length > 1) {
+    logWarn('repo.findAccountBySub.ambiguous', {
+      account_ids: accounts.map((account) => account.account_id),
+    });
+    return undefined;
+  }
+  return accounts[0];
+}
 
 // ---- Customers --------------------------------------------------------------
 
@@ -43,14 +75,18 @@ export async function getCustomer(customerId: string): Promise<Customer | undefi
   return out.Item as Customer | undefined;
 }
 
-/** Lists every customer, newest first by `created_at`, with a full paginated scan. */
-export async function listCustomers(): Promise<Customer[]> {
+/** One provider's customers, newest first by `created_at`, from the GSI (all pages). */
+export async function listCustomersByOwner(ownerId: string): Promise<Customer[]> {
   const items: Customer[] = [];
   let lastKey: Record<string, unknown> | undefined;
   do {
     const out = await doc.send(
-      new ScanCommand({
+      new QueryCommand({
         TableName: tableNames().customer,
+        IndexName: 'owner_id-index',
+        KeyConditionExpression: 'owner_id = :oid',
+        ExpressionAttributeValues: { ':oid': ownerId },
+        ScanIndexForward: false,
         ExclusiveStartKey: lastKey,
       }),
     );
@@ -59,7 +95,6 @@ export async function listCustomers(): Promise<Customer[]> {
     }
     lastKey = out.LastEvaluatedKey;
   } while (lastKey);
-  items.sort((a, b) => b.created_at.localeCompare(a.created_at));
   return items;
 }
 
