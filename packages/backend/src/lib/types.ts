@@ -20,6 +20,14 @@ export interface Customer {
   phone_number: string;
   mailing_address?: string;
   created_at: string;
+  /** `account_id` of the owning provider. Absent on records that predate ownership. */
+  owner_id?: string;
+}
+
+/** A provider. `account_id` is permanent; `cognito_sub` changes if the login is replaced. */
+export interface Account {
+  account_id: string;
+  cognito_sub: string;
 }
 
 export interface ServiceRequest {

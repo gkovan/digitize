@@ -22,15 +22,13 @@ import {
   errorResponse,
   HttpError,
   jsonResponse,
-  notFound,
 } from '../lib/http.js';
 import { buildS3Key, fileNameFromKey, newLinkToken, newUuid } from '../lib/ids.js';
-import { logError, logInfo } from '../lib/logger.js';
+import { logError, logInfo, logWarn } from '../lib/logger.js';
+import { loadOwnedCustomer, loadOwnedItem, loadOwnedRequest } from '../lib/ownership.js';
 import {
-  getCustomer,
-  getItem,
-  getRequest,
-  listCustomers,
+  findAccountBySub,
+  listCustomersByOwner,
   listItemsByRequest,
   listRequestsByCustomer,
   putCustomer,
@@ -61,13 +59,17 @@ function nowIso(): string {
 
 // ---- Route handlers ---------------------------------------------------------
 
-async function handleListCustomers(): Promise<APIGatewayProxyResultV2> {
-  const customers = await listCustomers();
+async function handleListCustomers(
+  _event: APIGatewayProxyEventV2,
+  ownerId: string,
+): Promise<APIGatewayProxyResultV2> {
+  const customers = await listCustomersByOwner(ownerId);
   return jsonResponse(200, { customers: customers.map(serializeCustomer) });
 }
 
 async function handleCreateCustomer(
   event: APIGatewayProxyEventV2,
+  ownerId: string,
 ): Promise<APIGatewayProxyResultV2> {
   const body = parseJsonBody(event);
   const input = validateCustomerInput(body);
@@ -78,6 +80,7 @@ async function handleCreateCustomer(
     email: input.email,
     phone_number: input.phone_number,
     created_at: nowIso(),
+    owner_id: ownerId,
   };
   if (input.mailing_address !== undefined) {
     customer.mailing_address = input.mailing_address;
@@ -88,12 +91,10 @@ async function handleCreateCustomer(
 
 async function handleGetCustomer(
   event: APIGatewayProxyEventV2,
+  ownerId: string,
 ): Promise<APIGatewayProxyResultV2> {
   const customerId = requireUuid(event.pathParameters?.customerId, 'customerId');
-  const customer = await getCustomer(customerId);
-  if (!customer) {
-    throw notFound('Customer not found');
-  }
+  const customer = await loadOwnedCustomer(customerId, ownerId);
   const requests = await listRequestsByCustomer(customerId);
   return jsonResponse(200, {
     customer: serializeCustomer(customer),
@@ -103,12 +104,10 @@ async function handleGetCustomer(
 
 async function handleCreateRequest(
   event: APIGatewayProxyEventV2,
+  ownerId: string,
 ): Promise<APIGatewayProxyResultV2> {
   const customerId = requireUuid(event.pathParameters?.customerId, 'customerId');
-  const customer = await getCustomer(customerId);
-  if (!customer) {
-    throw notFound('Customer not found');
-  }
+  await loadOwnedCustomer(customerId, ownerId);
   const request: ServiceRequest = {
     service_request_id: newUuid(),
     customer_id: customerId,
@@ -121,37 +120,26 @@ async function handleCreateRequest(
 
 async function handleGetRequest(
   event: APIGatewayProxyEventV2,
+  ownerId: string,
 ): Promise<APIGatewayProxyResultV2> {
   const requestId = requireUuid(event.pathParameters?.requestId, 'requestId');
-  const request = await getRequest(requestId);
-  if (!request) {
-    throw notFound('Service request not found');
-  }
-  const [customer, items] = await Promise.all([
-    getCustomer(request.customer_id),
-    listItemsByRequest(requestId),
-  ]);
-  const payload: Record<string, unknown> = {
+  const { request, customer } = await loadOwnedRequest(requestId, ownerId);
+  const items = await listItemsByRequest(requestId);
+  return jsonResponse(200, {
     request: serializeRequest(request),
+    customer: serializeCustomer(customer),
     items: items.map(serializeItem),
-  };
-  // If the customer record is missing, the customer field is left out.
-  if (customer) {
-    payload.customer = serializeCustomer(customer);
-  }
-  return jsonResponse(200, payload);
+  });
 }
 
 async function handleAddItem(
   event: APIGatewayProxyEventV2,
+  ownerId: string,
 ): Promise<APIGatewayProxyResultV2> {
   const requestId = requireUuid(event.pathParameters?.requestId, 'requestId');
   const body = parseJsonBody(event);
   const formFactor = validateMediaFormFactor(body);
-  const request = await getRequest(requestId);
-  if (!request) {
-    throw notFound('Service request not found');
-  }
+  await loadOwnedRequest(requestId, ownerId);
   const item: Item = {
     item_id: newUuid(),
     service_request_id: requestId,
@@ -162,32 +150,14 @@ async function handleAddItem(
   return jsonResponse(201, serializeItem(item));
 }
 
-/** Loads item, request and customer for an upload call, throwing 404s in order. */
-async function loadItemContext(
-  itemId: string,
-): Promise<{ item: Item; request: ServiceRequest; customer: Customer }> {
-  const item = await getItem(itemId);
-  if (!item) {
-    throw notFound('Item not found');
-  }
-  const request = await getRequest(item.service_request_id);
-  if (!request) {
-    throw notFound('Service request not found');
-  }
-  const customer = await getCustomer(request.customer_id);
-  if (!customer) {
-    throw notFound('Customer not found');
-  }
-  return { item, request, customer };
-}
-
 async function handleUploadUrl(
   event: APIGatewayProxyEventV2,
+  ownerId: string,
 ): Promise<APIGatewayProxyResultV2> {
   const itemId = requireUuid(event.pathParameters?.itemId, 'itemId');
   const body = parseJsonBody(event);
   const fileName = cleanFileName(body);
-  const { request, customer } = await loadItemContext(itemId);
+  const { request, customer } = await loadOwnedItem(itemId, ownerId);
   const key = buildS3Key({
     firstName: customer.first_name,
     lastName: customer.last_name,
@@ -202,11 +172,12 @@ async function handleUploadUrl(
 
 async function handleUploadComplete(
   event: APIGatewayProxyEventV2,
+  ownerId: string,
 ): Promise<APIGatewayProxyResultV2> {
   const itemId = requireUuid(event.pathParameters?.itemId, 'itemId');
   const body = parseJsonBody(event);
   const fileName = cleanFileName(body);
-  const { item, request, customer } = await loadItemContext(itemId);
+  const { item, request, customer } = await loadOwnedItem(itemId, ownerId);
   const key = buildS3Key({
     firstName: customer.first_name,
     lastName: customer.last_name,
@@ -226,16 +197,10 @@ async function handleUploadComplete(
 
 async function handleSendLinks(
   event: APIGatewayProxyEventV2,
+  ownerId: string,
 ): Promise<APIGatewayProxyResultV2> {
   const requestId = requireUuid(event.pathParameters?.requestId, 'requestId');
-  const request = await getRequest(requestId);
-  if (!request) {
-    throw notFound('Service request not found');
-  }
-  const customer = await getCustomer(request.customer_id);
-  if (!customer) {
-    throw notFound('Customer not found');
-  }
+  const { customer } = await loadOwnedRequest(requestId, ownerId);
   const items = await listItemsByRequest(requestId);
   const withFile = items.filter((i) => i.s3_key);
   if (withFile.length === 0) {
@@ -301,6 +266,7 @@ async function handleSendLinks(
 
 type RouteHandler = (
   event: APIGatewayProxyEventV2,
+  ownerId: string,
 ) => Promise<APIGatewayProxyResultV2>;
 
 const ROUTES: Record<string, RouteHandler> = {
@@ -333,7 +299,13 @@ export async function handler(
   }
 
   try {
-    return await route(event);
+    // The owner comes only from the verified token, never from the request.
+    const account = await findAccountBySub(String(sub));
+    if (!account) {
+      logWarn('api.handler.noAccount', { routeKey, apiRequestId: requestId });
+      return jsonResponse(403, { message: 'No provider account is linked to this sign-in' });
+    }
+    return await route(event, account.account_id);
   } catch (error) {
     if (error instanceof HttpError) {
       return errorResponse(error);

@@ -33,7 +33,21 @@ const TABLES = [
   {
     TableName: 'digitize-customer',
     KeySchema: [{ AttributeName: 'customer_id', KeyType: 'HASH' }],
-    AttributeDefinitions: [{ AttributeName: 'customer_id', AttributeType: 'S' }],
+    AttributeDefinitions: [
+      { AttributeName: 'customer_id', AttributeType: 'S' },
+      { AttributeName: 'owner_id', AttributeType: 'S' },
+      { AttributeName: 'created_at', AttributeType: 'S' },
+    ],
+    GlobalSecondaryIndexes: [
+      {
+        IndexName: 'owner_id-index',
+        KeySchema: [
+          { AttributeName: 'owner_id', KeyType: 'HASH' },
+          { AttributeName: 'created_at', KeyType: 'RANGE' },
+        ],
+        Projection: { ProjectionType: 'ALL' },
+      },
+    ],
   },
   {
     TableName: 'digitize-service-request',
@@ -69,6 +83,21 @@ const TABLES = [
     TableName: 'digitize-download-link',
     KeySchema: [{ AttributeName: 'token', KeyType: 'HASH' }],
     AttributeDefinitions: [{ AttributeName: 'token', AttributeType: 'S' }],
+  },
+  {
+    TableName: 'digitize-account',
+    KeySchema: [{ AttributeName: 'account_id', KeyType: 'HASH' }],
+    AttributeDefinitions: [
+      { AttributeName: 'account_id', AttributeType: 'S' },
+      { AttributeName: 'cognito_sub', AttributeType: 'S' },
+    ],
+    GlobalSecondaryIndexes: [
+      {
+        IndexName: 'cognito_sub-index',
+        KeySchema: [{ AttributeName: 'cognito_sub', KeyType: 'HASH' }],
+        Projection: { ProjectionType: 'ALL' },
+      },
+    ],
   },
 ];
 
@@ -150,6 +179,7 @@ async function main() {
   console.log('  export REQUEST_TABLE=digitize-service-request');
   console.log('  export ITEM_TABLE=digitize-item');
   console.log('  export LINK_TABLE=digitize-download-link');
+  console.log('  export ACCOUNT_TABLE=digitize-account');
   console.log(`  export FILES_BUCKET=${FILES_BUCKET}`);
 }
 

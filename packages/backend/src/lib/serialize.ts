@@ -14,8 +14,10 @@ function compact(obj: Record<string, unknown>): Record<string, unknown> {
   return out;
 }
 
+/** The owner is internal and is never returned (NFR2). */
 export function serializeCustomer(customer: Customer): Record<string, unknown> {
-  return compact(customer as unknown as Record<string, unknown>);
+  const { owner_id: _ownerId, ...visible } = customer;
+  return compact(visible as Record<string, unknown>);
 }
 
 export function serializeRequest(request: ServiceRequest): Record<string, unknown> {

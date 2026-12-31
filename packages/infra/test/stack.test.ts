@@ -1,9 +1,10 @@
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { App } from 'aws-cdk-lib';
-import { Template } from 'aws-cdk-lib/assertions';
+import { Match, Template } from 'aws-cdk-lib/assertions';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DigitizeStack } from '../lib/digitize-stack.js';
+import { resolveEnvironment } from '../lib/environments.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE_WEB = path.resolve(__dirname, 'fixtures/web');
@@ -15,7 +16,6 @@ beforeAll(() => {
   const stack = new DigitizeStack(app, 'digitize-stack', {
     env: { account: '123456789012', region: 'us-east-1' },
     senderEmail: 'sender@example.com',
-    notifyEmail: 'owner@example.com',
   });
   template = Template.fromStack(stack);
 });
@@ -58,7 +58,7 @@ describe('naming prefix (NFR4)', () => {
     for (const table of Object.values(tables)) {
       expect(table.Properties.TableName).toMatch(/^digitize-/);
     }
-    expect(Object.keys(tables)).toHaveLength(4);
+    expect(Object.keys(tables)).toHaveLength(5);
   });
 
   it('buckets, user pool and functions use the prefix', () => {
@@ -106,7 +106,123 @@ describe('authorization (FR1.2)', () => {
   });
 });
 
+describe('provider ownership (FR2.2, FR3.1)', () => {
+  it('the customer table is indexed by owner, sorted by creation time', () => {
+    template.hasResourceProperties('AWS::DynamoDB::Table', {
+      TableName: 'digitize-customer',
+      GlobalSecondaryIndexes: [
+        {
+          IndexName: 'owner_id-index',
+          KeySchema: [
+            { AttributeName: 'owner_id', KeyType: 'HASH' },
+            { AttributeName: 'created_at', KeyType: 'RANGE' },
+          ],
+          Projection: { ProjectionType: 'ALL' },
+        },
+      ],
+    });
+  });
+
+  it('accounts are indexed by login, and both functions can only read them', () => {
+    template.hasResourceProperties('AWS::DynamoDB::Table', {
+      TableName: 'digitize-account',
+      KeySchema: [{ AttributeName: 'account_id', KeyType: 'HASH' }],
+      GlobalSecondaryIndexes: [
+        {
+          IndexName: 'cognito_sub-index',
+          KeySchema: [{ AttributeName: 'cognito_sub', KeyType: 'HASH' }],
+          Projection: { ProjectionType: 'ALL' },
+        },
+      ],
+    });
+    const [tableId] = Object.keys(
+      template.findResources('AWS::DynamoDB::Table', {
+        Properties: { TableName: 'digitize-account' },
+      }),
+    );
+    const grants = Object.values(template.findResources('AWS::IAM::Policy')).flatMap((policy) =>
+      (policy.Properties.PolicyDocument.Statement as Array<{ Action: string | string[]; Resource: unknown }>)
+        .filter((s) => JSON.stringify(s.Resource).includes(`"${tableId}"`))
+        .map((s) => ({ actions: [s.Action].flat(), roles: JSON.stringify(policy.Properties.Roles) })),
+    );
+
+    const roles = [...new Set(grants.map((g) => g.roles))];
+    expect(roles).toHaveLength(2);
+    expect(roles.join()).toContain('ApiFunction');
+    expect(roles.join()).toContain('DownloadFunction');
+    for (const action of grants.flatMap((g) => g.actions)) {
+      expect(action).toMatch(
+        /^dynamodb:(BatchGetItem|ConditionCheckItem|DescribeTable|GetItem|GetRecords|GetShardIterator|Query|Scan)$/,
+      );
+    }
+  });
+
+  it('only the download function may look up users, and only in this pool', () => {
+    const policies = template.findResources('AWS::IAM::Policy');
+    const grants = Object.values(policies).flatMap((policy) =>
+      (policy.Properties.PolicyDocument.Statement as Array<Record<string, unknown>>)
+        .filter((s) => JSON.stringify(s.Action).includes('cognito-idp:'))
+        .map((s) => ({ statement: s, roles: JSON.stringify(policy.Properties.Roles) })),
+    );
+    const [poolId] = Object.keys(template.findResources('AWS::Cognito::UserPool'));
+
+    expect(grants).toHaveLength(1);
+    expect(grants[0]!.statement).toEqual({
+      Effect: 'Allow',
+      Action: 'cognito-idp:AdminGetUser',
+      Resource: { 'Fn::GetAtt': [poolId, 'Arn'] },
+    });
+    expect(grants[0]!.roles).toContain('DownloadFunction');
+  });
+});
+
+describe('environments', () => {
+  it('maps dev and prod to their account and region', () => {
+    expect(resolveEnvironment('prod', {})).toEqual({
+      account: '185760548857',
+      region: 'us-east-1',
+      nameSuffix: '',
+    });
+    expect(resolveEnvironment('dev', {})).toEqual({
+      account: '185760548857',
+      region: 'us-west-1',
+      nameSuffix: '-dev',
+    });
+  });
+
+  it('refuses an unknown name, and no name in the real account', () => {
+    expect(() => resolveEnvironment('staging', {})).toThrow(/Unknown env/);
+    expect(() => resolveEnvironment(undefined, { account: '185760548857' })).toThrow(/Choose/);
+    expect(resolveEnvironment(undefined, { account: '000000000000' }).nameSuffix).toBe('');
+  });
+
+  it('gives DEV its own bucket names', () => {
+    const app = new App({ context: { frontendDist: FIXTURE_WEB } });
+    const dev = Template.fromStack(
+      new DigitizeStack(app, 'digitize-stack', {
+        env: { account: '185760548857', region: 'us-west-1' },
+        senderEmail: 'sender@example.com',
+        nameSuffix: '-dev',
+      }),
+    );
+    for (const name of ['digitize-files-185760548857-dev', 'digitize-web-185760548857-dev']) {
+      dev.hasResourceProperties('AWS::S3::Bucket', { BucketName: name });
+    }
+    dev.hasResourceProperties('AWS::CloudFront::OriginAccessControl', {
+      OriginAccessControlConfig: Match.objectLike({ Name: 'digitize-web-dev' }),
+    });
+  });
+});
+
 describe('data settings', () => {
+  it('password reset by email stays on (FR1.2)', () => {
+    template.hasResourceProperties('AWS::Cognito::UserPool', {
+      AccountRecoverySetting: {
+        RecoveryMechanisms: [{ Name: 'verified_email', Priority: 1 }],
+      },
+    });
+  });
+
   it('tables have point-in-time recovery on', () => {
     const tables = template.findResources('AWS::DynamoDB::Table');
     for (const table of Object.values(tables)) {
