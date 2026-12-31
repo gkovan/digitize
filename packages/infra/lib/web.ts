@@ -8,6 +8,7 @@ import {
   HttpVersion,
   PriceClass,
   ResponseHeadersPolicy,
+  S3OriginAccessControl,
   ViewerProtocolPolicy,
 } from 'aws-cdk-lib/aws-cloudfront';
 import { S3BucketOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
@@ -29,10 +30,18 @@ export class DigitizeWebDistribution extends Construct {
   readonly distribution: Distribution;
   readonly url: string;
 
-  constructor(scope: Construct, id: string, props: { webBucket: Bucket }) {
+  constructor(scope: Construct, id: string, props: { webBucket: Bucket; nameSuffix?: string }) {
     super(scope, id);
 
-    const origin = S3BucketOrigin.withOriginAccessControl(props.webBucket);
+    // Origin access control names are global in CloudFront, and the generated
+    // one is the same in every region, so suffixed environments name their own.
+    // PROD keeps the generated name.
+    const originAccessControl = props.nameSuffix
+      ? new S3OriginAccessControl(this, 'OriginAccessControl', {
+          originAccessControlName: `digitize-web${props.nameSuffix}`,
+        })
+      : undefined;
+    const origin = S3BucketOrigin.withOriginAccessControl(props.webBucket, { originAccessControl });
 
     this.distribution = new Distribution(this, 'Distribution', {
       comment: 'digitize-web',

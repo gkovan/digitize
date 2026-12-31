@@ -15,6 +15,8 @@
     "build": "npm run build -w packages/frontend && npm run typecheck -w packages/backend && npm run build -w packages/infra",
     "typecheck": "npm run typecheck -w packages/backend && npm run typecheck -w packages/frontend && npm run typecheck -w packages/infra",
     "test": "npm run test -w packages/backend && npm run test -w packages/frontend && npm run test -w packages/infra",
-    "deploy": "npm run build -w packages/frontend && cd packages/infra && cdk deploy digitize-stack -c senderEmail=$SENDER_EMAIL"
+    "deploy": "npm run build -w packages/frontend && cd packages/infra && cdk deploy digitize-stack -c senderEmail=$SENDER_EMAIL",
+    "deploy:dev": "npm run deploy -- -c env=dev",
+    "deploy:prod": "npm run deploy -- -c env=prod"
   }
 }

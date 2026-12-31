@@ -9,7 +9,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "synth": "cdk synth --quiet",
-    "build": "tsc --noEmit && cdk synth --quiet -c senderEmail=$SENDER_EMAIL",
+    "build": "tsc --noEmit && cdk synth --quiet -c env=dev -c senderEmail=$SENDER_EMAIL",
     "deploy": "cdk deploy digitize-stack",
     "test": "vitest run"
   },

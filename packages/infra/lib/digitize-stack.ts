@@ -9,6 +9,8 @@ import { DigitizeWebDeployment, DigitizeWebDistribution } from './web.js';
 
 export interface DigitizeStackProps extends StackProps {
   senderEmail: string;
+  /** Suffix for globally unique names; see lib/environments.ts. */
+  nameSuffix?: string;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -28,10 +30,11 @@ export class DigitizeStack extends Stack {
     Tags.of(this).add('app', 'digitize');
 
     const data = new DigitizeData(this, 'Data');
-    const storage = new DigitizeStorage(this, 'Storage');
+    const storage = new DigitizeStorage(this, 'Storage', { nameSuffix: props.nameSuffix });
 
     const web = new DigitizeWebDistribution(this, 'Web', {
       webBucket: storage.webBucket,
+      nameSuffix: props.nameSuffix,
     });
 
     // The web origin feeds uploads CORS, Cognito callback/logout URLs and API CORS.

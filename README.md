@@ -52,14 +52,33 @@ npm run dev -w packages/frontend
 
 ## Deploy
 
-Requires an AWS account, the active profile's credentials, and a
-CDK-bootstrapped account (`cdk bootstrap`). Node ≥ 22.12.
+Two environments are set up, both in account `185760548857`:
+
+| Environment | Region | Command |
+|---|---|---|
+| PROD | `us-east-1` | `npm run deploy:prod` |
+| DEV | `us-west-1` | `npm run deploy:dev` |
+
+Each has its own tables, user pool and buckets (DEV bucket names end in `-dev`),
+so provider accounts and data are separate.
+
+Requires credentials for that account, Node ≥ 22.12, and both regions
+CDK-bootstrapped once:
+
+```bash
+cdk bootstrap aws://185760548857/us-east-1
+cdk bootstrap aws://185760548857/us-west-1
+```
 
 ```bash
 export SENDER_EMAIL=sender@example.com   # SES From address
-npm run build     # builds the SPA, typechecks the backend, synthesizes the stack
-npm run deploy    # builds the SPA then runs cdk deploy with the -c email value
+npm run build        # builds the SPA, typechecks the backend, synthesizes the DEV stack
+npm run deploy:dev   # or: npm run deploy:prod
 ```
+
+A plain `cdk` command in this account needs `-c env=dev` or `-c env=prod`. SES
+identities and the sandbox are per region, so do the email steps below in each
+environment's region (`export AWS_REGION=us-west-1` for DEV).
 
 After deployment:
 

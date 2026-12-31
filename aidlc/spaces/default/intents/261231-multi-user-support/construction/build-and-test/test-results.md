@@ -14,9 +14,11 @@
 | Backend unit command from `unit-test-instructions` (5 files) | 38 | 0 | 0 |
 | `npm run test`, backend | 64 | 0 | 0 |
 | `npm run test`, frontend | 4 | 0 | 0 |
-| `npm run test -w packages/infra -- test/stack.test.ts` (whole infra suite) | 11 | 0 | 0 |
+| `npm run test -w packages/infra -- test/stack.test.ts` (whole infra suite) | 14 | 0 | 0 |
 
-One test was added in this stage: `packages/infra/test/stack.test.ts` checks that password reset by email stays on (FR1.2), which had no test. The infra package was re-tested and typechecked after it.
+One test was added in this stage: `packages/infra/test/stack.test.ts` checks that password reset by email stays on (FR1.2), which had no test.
+
+DEV and PROD environments were added at the approval step, with three more infra tests. After that change, `npm run test` (64 backend, 4 frontend, 14 infra), `npm run typecheck` and the build all passed again, and both environments synthesized. Neither was deployed.
 
 ## Failure Details
 

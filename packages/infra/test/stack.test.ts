@@ -1,9 +1,10 @@
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { App } from 'aws-cdk-lib';
-import { Template } from 'aws-cdk-lib/assertions';
+import { Match, Template } from 'aws-cdk-lib/assertions';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DigitizeStack } from '../lib/digitize-stack.js';
+import { resolveEnvironment } from '../lib/environments.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE_WEB = path.resolve(__dirname, 'fixtures/web');
@@ -172,6 +173,44 @@ describe('provider ownership (FR2.2, FR3.1)', () => {
       Resource: { 'Fn::GetAtt': [poolId, 'Arn'] },
     });
     expect(grants[0]!.roles).toContain('DownloadFunction');
+  });
+});
+
+describe('environments', () => {
+  it('maps dev and prod to their account and region', () => {
+    expect(resolveEnvironment('prod', {})).toEqual({
+      account: '185760548857',
+      region: 'us-east-1',
+      nameSuffix: '',
+    });
+    expect(resolveEnvironment('dev', {})).toEqual({
+      account: '185760548857',
+      region: 'us-west-1',
+      nameSuffix: '-dev',
+    });
+  });
+
+  it('refuses an unknown name, and no name in the real account', () => {
+    expect(() => resolveEnvironment('staging', {})).toThrow(/Unknown env/);
+    expect(() => resolveEnvironment(undefined, { account: '185760548857' })).toThrow(/Choose/);
+    expect(resolveEnvironment(undefined, { account: '000000000000' }).nameSuffix).toBe('');
+  });
+
+  it('gives DEV its own bucket names', () => {
+    const app = new App({ context: { frontendDist: FIXTURE_WEB } });
+    const dev = Template.fromStack(
+      new DigitizeStack(app, 'digitize-stack', {
+        env: { account: '185760548857', region: 'us-west-1' },
+        senderEmail: 'sender@example.com',
+        nameSuffix: '-dev',
+      }),
+    );
+    for (const name of ['digitize-files-185760548857-dev', 'digitize-web-185760548857-dev']) {
+      dev.hasResourceProperties('AWS::S3::Bucket', { BucketName: name });
+    }
+    dev.hasResourceProperties('AWS::CloudFront::OriginAccessControl', {
+      OriginAccessControlConfig: Match.objectLike({ Name: 'digitize-web-dev' }),
+    });
   });
 });
 

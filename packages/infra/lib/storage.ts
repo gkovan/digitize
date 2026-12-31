@@ -14,10 +14,11 @@ export class DigitizeStorage extends Construct {
   readonly filesBucket: Bucket;
   readonly webBucket: Bucket;
 
-  constructor(scope: Construct, id: string) {
+  constructor(scope: Construct, id: string, props: { nameSuffix?: string } = {}) {
     super(scope, id);
 
     const account = Stack.of(this).account;
+    const suffix = props.nameSuffix ?? '';
 
     const common = {
       blockPublicAccess: BlockPublicAccess.BLOCK_ALL,
@@ -30,13 +31,13 @@ export class DigitizeStorage extends Construct {
     } as const;
 
     this.filesBucket = new Bucket(this, 'FilesBucket', {
-      bucketName: `digitize-files-${account}`,
+      bucketName: `digitize-files-${account}${suffix}`,
       lifecycleRules: [{ abortIncompleteMultipartUploadAfter: Duration.days(7) }],
       ...common,
     });
 
     this.webBucket = new Bucket(this, 'WebBucket', {
-      bucketName: `digitize-web-${account}`,
+      bucketName: `digitize-web-${account}${suffix}`,
       ...common,
     });
   }

@@ -6,7 +6,7 @@ Run `npm install` from the workspace root. Node 22.12 or later is required. The 
 
 ## Environment
 
-No AWS account or emulator is needed to build or test. The infrastructure synth needs a sender address; any well-formed one works.
+No AWS account or emulator is needed to build or test. The infrastructure synth needs a sender address; any well-formed one works. The build synthesizes the DEV environment (`-c env=dev`); PROD is `-c env=prod`.
 
 ## Build
 
