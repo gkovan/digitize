@@ -20,6 +20,8 @@ One test was added in this stage: `packages/infra/test/stack.test.ts` checks tha
 
 DEV and PROD environments were added at the approval step, with three more infra tests. After that change, `npm run test` (64 backend, 4 frontend, 14 infra), `npm run typecheck` and the build all passed again, and both environments synthesized. Neither was deployed.
 
+A data migration script was added at the approval step too, with five backend tests: `npm run test` then passed with 69 backend, 4 frontend and 14 infra tests, and the typecheck passed. The script was not run against AWS or the emulator.
+
 ## Failure Details
 
 None.

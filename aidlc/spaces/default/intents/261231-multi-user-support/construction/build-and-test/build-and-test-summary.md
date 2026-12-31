@@ -2,7 +2,7 @@
 
 ## Overall Status
 
-Build, typecheck and all 82 tests pass, including the DEV and PROD environments added at the approval step. Inputs: `code-generation-plan`, `unit-test-instructions` and `code-summary`.
+Build, typecheck and all 87 tests pass, including the DEV and PROD environments and the data migration script added at the approval step. Inputs: `code-generation-plan`, `unit-test-instructions` and `code-summary`.
 
 ## Test Types
 

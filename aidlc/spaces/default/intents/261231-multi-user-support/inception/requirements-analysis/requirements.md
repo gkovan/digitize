@@ -42,7 +42,7 @@ The app is built for one business, and every signed-in account sees the same dat
 
 ## Out of Scope
 
-- Migrating the existing data to the new data model. It is test data and may be discarded or left unused. This replaces the Intent Capture success measure that the existing data moves to your account. [RA-Q3] [RA-Q4] [RA-Q5]
+- Migrating the existing data as part of the deploy. It is test data and may be discarded or left unused. This replaces the Intent Capture success measure that the existing data moves to your account. A manual script, `packages/backend/scripts/migrate-data.mjs`, was added later at your request. [RA-Q3] [RA-Q4] [RA-Q5]
 - People signing up on their own.
 - New password reset features (the existing reset by email stays).
 - Sign-in with Google or another outside account.

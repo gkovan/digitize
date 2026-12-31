@@ -155,6 +155,20 @@ provider uses it. Logins created before provider accounts existed are refused
 until you run the account script for each one. Customers recorded before
 per-provider ownership have no owner and appear for no provider.
 
+### Moving existing data to an account
+
+Customers recorded before per-provider ownership have no owner and appear for no
+provider. To give them to one account, deploy, create the account, then run:
+
+```bash
+export AWS_REGION=us-east-1   # the region that holds the data
+node packages/backend/scripts/migrate-data.mjs --account-id <AccountId>          # report only
+node packages/backend/scripts/migrate-data.mjs --account-id <AccountId> --apply  # write
+```
+
+It sets `owner_id` on customers that have none and changes nothing else, so it is
+safe to run again. Their requests, files and download links follow them.
+
 ## Notes
 
 - Every data resource uses `RemovalPolicy.DESTROY` (proof-of-concept setting).
