@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from 'react-oidc-context';
 import { useConfig } from '@/lib/config';
+import { signOut } from '@/lib/session';
 import { Button } from './ui/button';
 
 /** Header bar over a centered content column, shown on every signed-in screen. */
@@ -9,18 +10,6 @@ export function Layout({ children }: { children: ReactNode }) {
   const auth = useAuth();
   const config = useConfig();
   const email = auth.user?.profile?.email ?? '';
-
-  function signOut() {
-    const origin = window.location.origin;
-    const logoutUrl =
-      `${config.cognitoDomain}/logout` +
-      `?client_id=${encodeURIComponent(config.clientId)}` +
-      `&logout_uri=${encodeURIComponent(`${origin}/`)}`;
-    // Clear the local OIDC user, then hand off to Cognito's logout endpoint.
-    void auth.removeUser().finally(() => {
-      window.location.assign(logoutUrl);
-    });
-  }
 
   return (
     <div className="min-h-screen">
@@ -36,7 +25,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <Button
               variant="outline"
               size="sm"
-              onClick={signOut}
+              onClick={() => signOut(auth.removeUser, config)}
               data-testid="header-sign-out-button"
             >
               Sign out

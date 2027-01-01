@@ -14,13 +14,13 @@ Versions are those locked in `package-lock.json`.
 | Area | Technology | Version |
 |---|---|---|
 | UI | React, React DOM | 19.3.1 |
-| Routing | React Router | 7.18.8 |
+| Routing | React Router (`BrowserRouter`) | 7.18.8 |
 | Auth client | oidc-client-ts / react-oidc-context | 3.5.0 / 3.3.1 |
-| Styling | Tailwind CSS, shadcn/ui on Radix | 4.3.5 |
+| Styling | Tailwind CSS, shadcn-style components on Radix, class-variance-authority, lucide-react | Tailwind 4.3.5 |
 | Build | Vite | 6.4.6 |
-| AWS SDK | JavaScript v3 (DynamoDB, S3, SES v2, presigner) | 3.1197.0 |
+| AWS SDK | JavaScript v3 (DynamoDB, S3, SES v2, presigner; earlier scan) | 3.1197.0 |
 | IaC | aws-cdk-lib / CDK CLI / constructs | 2.279.0 / 2.1152.0 / 10.8.1 |
-| Tests | Vitest | 2.1.9 |
+| Tests | Vitest; jsdom and Testing Library for the frontend | Vitest 2.1.9 |
 
 ## AWS services
 
