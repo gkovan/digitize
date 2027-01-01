@@ -4376,3 +4376,90 @@
 **Open Questions**: 909ab0d1
 
 ---
+
+## Session Resume
+**Timestamp**: 2026-12-31T21:04:06Z
+**Event**: SESSION_RESUMED
+**Source**: resume
+**Session**: sess_c8fc0a64-8cef-4f25-a70b-8738d79868f5
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-31T21:04:06Z
+**Event**: HUMAN_TURN
+**Session**: sess_c8fc0a64-8cef-4f25-a70b-8738d79868f5
+**Origin**: person
+**Source**: typed
+**Message Id**: cb44dc62
+
+---
+
+## Session Start
+**Timestamp**: 2026-12-31T21:04:07Z
+**Event**: SESSION_STARTED
+**Source**: startup
+**Session**: sess_c8fc0a64-8cef-4f25-a70b-8738d79868f5
+
+---
+
+## Question Asked
+**Timestamp**: 2026-12-31T21:04:21Z
+**Event**: QUESTION_ASKED
+**Question Id**: 67154a4f
+**Question Type**: new-work-routing
+**Question Chat**: sess_c8fc0a64-8cef-4f25-a70b-8738d79868f5
+**Question Shows**: sha256:72880829bc110ddd81f276be3523ad1bcbb19009c3c2656c5698d77eac038561
+**Stage**: build-and-test
+**Options**: ["Part of the active work","Separate new piece of work","Reshape the active work"]
+**State Digest**: 0ab72c9b1185e7037868364e1cd380621e9bfd5931fe33b5eb1f08061fc46e6f
+**Question Text SHA-256**: f5516a4535df787d63313cce3e0acd972528587389d900964ed7d6804edc32eb
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-31T21:04:57Z
+**Event**: HUMAN_TURN
+**Session**: sess_c8fc0a64-8cef-4f25-a70b-8738d79868f5
+**Origin**: person
+**Source**: typed
+**Open Question**: new-work-routing
+**Message Id**: a17a42fd
+**Open Questions**: 67154a4f
+
+---
+
+## Request Routed
+**Timestamp**: 2026-12-31T21:05:00Z
+**Event**: REQUEST_ROUTED
+**Request**: 67154a4f
+**Session**: sess_c8fc0a64-8cef-4f25-a70b-8738d79868f5
+**Message Id**: a17a42fd
+
+---
+
+## Question Asked
+**Timestamp**: 2026-12-31T21:05:03Z
+**Event**: QUESTION_ASKED
+**Question Id**: 2effd5b5
+**Question Type**: scope-confirm
+**Question Chat**: sess_c8fc0a64-8cef-4f25-a70b-8738d79868f5
+**Question Shows**: sha256:4cc4020485abf7e843204d2ccd0a125d2d4e459894c690ec12aec634f886a822
+**Stage**: build-and-test
+**Options**: ["Go ahead with the \"express\" plan","Use a different plan","Tailor a plan to this task"]
+**State Digest**: 0ab72c9b1185e7037868364e1cd380621e9bfd5931fe33b5eb1f08061fc46e6f
+**Question Text SHA-256**: 90883f703b211a97531e28e2588c4ef276aba669f43b3b51025e69560c1c37ba
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-31T21:05:48Z
+**Event**: HUMAN_TURN
+**Session**: sess_c8fc0a64-8cef-4f25-a70b-8738d79868f5
+**Origin**: person
+**Source**: typed
+**Open Question**: scope-confirm
+**Message Id**: 35baf6a1
+**Open Questions**: 2effd5b5
+
+---

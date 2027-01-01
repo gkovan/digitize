@@ -2,49 +2,54 @@
 
 ## Tests
 
-Vitest; no coverage configuration. Tests were not run.
+Vitest; no coverage configuration. Tests were not run. Backend test coverage is judged by file name only.
 
-| Package | Covered | Not covered |
+| Package | Test files | Not covered |
 |---|---|---|
-| backend | ids, status, validation | handlers, repo, storage, email |
-| frontend | formatUtc, StatusBadge | pages, auth, API client, upload |
-| infra | bucket privacy, names, PITR, authorizer on routes | IAM grants, pool settings |
+| backend | ids, status, validation, repo, users, api-ownership, download-notice, create-account, migrate-data | not assessed |
+| frontend | `formatUtc` (utils), StatusBadge | routing, `RequireAuth`, `Layout` sign-out, pages, API client, upload |
+| infra | bucket privacy, names, 5 tables, authorizer per route, owner and login indexes, account-table and user-lookup grants, environments, email recovery, PITR | callback and logout URLs, token validity, response headers |
 
-`packages/infra/test/stack.test.ts` asserts exactly 4 tables (line 61) and 9 `/api/` routes (line 105); adding either changes these tests.
+`packages/infra/test/stack.test.ts` asserts the table count; adding a table changes it.
 
 ## Tooling
 
-- Strict TypeScript. No ESLint or Prettier configuration and no CI pipeline found.
-- README and `docs/` specs are detailed and match the code where checked. Parts of the docs are cut off (transcribed from video).
+- Strict TypeScript. No ESLint or Prettier configuration and no CI pipeline found. Deploy is `npm run deploy:dev|prod`.
+- The frontend `typecheck` script runs `tsc --noEmit` on a `tsconfig.json` with `files: []` and only references, so by TypeScript semantics it checks no source (not run). `build` (`tsc -b`) does check it.
+- README is detailed; most modules have short doc comments. Parts of `docs/` are cut off (transcribed from video, earlier scan).
+- No TODO/FIXME/HACK or eslint suppressions in `frontend/src` or `infra/lib`.
 
 ## Strengths
 
-Small single-purpose modules, one error path, input validation at the API, private buckets, tokens never logged.
+Small single-purpose modules, one backend error path, input validation at the API, private buckets, tokens never logged.
 
-## Gaps for the multi-user intent
+## Gaps for the landing-token-expiry intent
 
-| Gap | Where | Impact |
-|---|---|---|
-| No owner on any record | `architecture.md`, Data Model | Providers cannot be told apart |
-| No ownership check on any staff route | `api-documentation.md` | Any account reads and changes everything, including uploads and sending mail |
-| Customer list is a full table scan | `repo.ts:47-64` | Lists all providers' customers |
-| Serializers pass through all attributes | `lib/serialize.ts` | An owner ID would be returned |
-| One global notice address | `download.ts:100`, `infra/lib/api.ts:91` | Customer details would reach the wrong provider |
-| Owner's email not available to the download Lambda | `architecture.md`, Authentication | A source for the notice address is needed |
-| Email account recovery enabled | `infra/lib/auth.ts:56` | Password reset by email is out of scope |
-| No migration tooling | `backend/scripts/` holds only emulator setup | Existing records need an owner assigned |
-
-Existing customers, requests, items and unexpired links must keep working after the move.
+| Gap | Where |
+|---|---|
+| Access token expiry is not handled | `main.tsx` (`automaticSilentRenew: false`), `lib/api.ts` |
+| No central 401 handling; each page shows the message | `lib/api.ts`, `pages/` |
+| Every route forces sign-in; no public page | `App.tsx`, `RequireAuth.tsx` |
+| Sign-out can race with the guard's sign-in redirect (inferred) | `Layout.tsx`, `RequireAuth.tsx` |
+| No tests protect auth or routing | `frontend/src/__tests__/` |
+| Sign-in cannot be checked from a local server | `infra/lib/digitize-stack.ts` |
 
 ## Other technical debt
 
 | Item | Where |
 |---|---|
+| Duplicated `errorMessage` / `msg` helpers | the three pages |
 | `DESTROY` on tables, buckets and user pool; no bucket versioning | infra/lib |
+| Email account recovery enabled (a test keeps it on) | `infra/lib/auth.ts` |
+| No alarms, access logs or log retention | infra/lib |
+| Shared throttle across public and staff routes | `infra/lib/api.ts` |
+
+From the earlier scan of the backend, which has changed since and was not re-verified:
+
+| Item | Where |
+|---|---|
 | Request and item queries do not paginate (1 MB page limit) | `repo.ts` |
 | Replacing a file keeps the old downloaded flag | `repo.ts`, `setItemFile` |
 | A lost download notice is never retried | `download.ts` |
 | Links cannot be revoked; link rows remain after a failed send | `api.ts`, `handleSendLinks` |
-| No alarms, access logs or log retention; object keys with customer names are logged | infra/lib, `storage.ts` |
-| Shared throttle across public and staff routes | `infra/lib/api.ts` |
-| Access token expiry is not handled in the app | `main.tsx` (`automaticSilentRenew: false`) |
+| Object keys with customer names are logged | `storage.ts` |

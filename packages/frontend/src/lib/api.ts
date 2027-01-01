@@ -1,6 +1,7 @@
 import { useAuth } from 'react-oidc-context';
 import { useMemo } from 'react';
 import { useConfig } from './config';
+import { expireSession } from './session';
 import type {
   Customer,
   CustomerInput,
@@ -37,12 +38,27 @@ export interface ApiClient {
   sendLinks(requestId: string): Promise<SendLinksResult>;
 }
 
-function makeClient(apiUrl: string, accessToken: string | undefined): ApiClient {
+const EXPIRED_MESSAGE = 'Your sign-in expired. Please sign in again.';
+
+interface SessionCheck {
+  isExpired(): boolean;
+  expire(): void;
+}
+
+function makeClient(
+  apiUrl: string,
+  accessToken: string | undefined,
+  session: SessionCheck,
+): ApiClient {
   async function call<T>(
     method: string,
     path: string,
     body?: unknown,
   ): Promise<T> {
+    if (session.isExpired()) {
+      session.expire();
+      throw new ApiError(401, EXPIRED_MESSAGE);
+    }
     if (!accessToken) {
       throw new ApiError(401, 'You are signed out. Please sign in again.');
     }
@@ -62,6 +78,9 @@ function makeClient(apiUrl: string, accessToken: string | undefined): ApiClient 
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       throw new ApiError(0, `Network error: ${reason}`);
+    }
+    if (response.status === 401) {
+      session.expire();
     }
     if (!response.ok) {
       let message = `Request failed (HTTP ${response.status})`;
@@ -104,9 +123,15 @@ function makeClient(apiUrl: string, accessToken: string | undefined): ApiClient 
 export function useApi(): ApiClient {
   const config = useConfig();
   const auth = useAuth();
-  const accessToken = auth.user?.access_token;
+  const { user, removeUser } = auth;
+  const accessToken = user?.access_token;
   return useMemo(
-    () => makeClient(config.apiUrl, accessToken),
-    [config.apiUrl, accessToken],
+    () =>
+      makeClient(config.apiUrl, accessToken, {
+        // `expired` is a getter, so this is evaluated at the time of each call.
+        isExpired: () => user?.expired === true,
+        expire: () => expireSession(removeUser, config),
+      }),
+    [config, accessToken, user, removeUser],
   );
 }
