@@ -72,8 +72,8 @@ export class DigitizeAuth extends Construct {
       },
       supportedIdentityProviders: [UserPoolClientIdentityProvider.COGNITO],
       preventUserExistenceErrors: true,
-      accessTokenValidity: Duration.hours(1),
-      idTokenValidity: Duration.hours(1),
+      accessTokenValidity: Duration.hours(6),
+      idTokenValidity: Duration.hours(6),
       refreshTokenValidity: Duration.days(1),
     });
   }
